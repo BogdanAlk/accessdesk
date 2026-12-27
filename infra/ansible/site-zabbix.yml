@@ -1,0 +1,6 @@
+---
+- name: Zabbix agents on every lab node
+  hosts: all
+  become: true
+  roles:
+    - zabbix_agent

@@ -1,0 +1,6 @@
+---
+- name: Data services (PostgreSQL, Redis)
+  hosts: data
+  become: true
+  roles:
+    - data

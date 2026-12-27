@@ -1,0 +1,6 @@
+ Name                           Path
+--------------------------------------------------------------------------------------
+ accessdesk-ubuntu-base.qcow2   /var/lib/libvirt/images/accessdesk-ubuntu-base.qcow2
+ test-vm-cloudinit.iso          /var/lib/libvirt/images/test-vm-cloudinit.iso
+ test-vm-root.qcow2             /var/lib/libvirt/images/test-vm-root.qcow2
+

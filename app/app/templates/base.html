@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>{% block title %}AccessDesk{% endblock %}</title></head>
+<body>
+  <header>
+    <strong>AccessDesk</strong>
+    {% if user %}
+      | <a href="/">Главная</a>
+      | <a href="/requests">Мои заявки</a>
+      {% if user.role == 'approver' %}| <a href="/approvals">Согласование</a> | <a href="/audit">Аудит</a>{% endif %}
+      | {{ user.display_name }} ({{ user.role }})
+      <form method="post" action="/logout" style="display:inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf or '' }}">
+        <button type="submit">Выйти</button>
+      </form>
+    {% endif %}
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

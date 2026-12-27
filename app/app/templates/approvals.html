@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Очередь согласования</h1>
+{% if rows %}
+<table border="1" cellpadding="6">
+<tr><th>ID</th><th>Заявитель</th><th>Ресурс</th><th>Обоснование</th><th>Создана (UTC)</th></tr>
+{% for req, resource_name, username in rows %}
+<tr>
+ <td><a href="/requests/{{ req.id }}">#{{ req.id }}</a></td>
+ <td>{{ username }}</td><td>{{ resource_name }}</td>
+ <td>{{ req.justification }}</td>
+ <td>{{ req.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p>Нет заявок, ожидающих решения.</p>{% endif %}
+{% endblock %}

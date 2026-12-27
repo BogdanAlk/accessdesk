@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Заявка #{{ req.id }}</h1>
+<table border="1" cellpadding="6">
+ <tr><th>Ресурс</th><td>{{ resource.name }} — {{ resource.description }}</td></tr>
+ <tr><th>Заявитель</th><td>{{ requester.username }} ({{ requester.display_name }})</td></tr>
+ <tr><th>Обоснование</th><td>{{ req.justification }}</td></tr>
+ <tr><th>Статус</th><td>{{ status_labels[req.status] }}</td></tr>
+ <tr><th>Создана</th><td>{{ req.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC</td></tr>
+ {% if req.decided_at %}<tr><th>Рассмотрена</th><td>{{ req.decided_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC — {{ approver.username if approver else '' }}</td></tr>{% endif %}
+</table>
+{% if user.role == 'approver' and req.status == 'pending' %}
+<form method="post" action="/requests/{{ req.id }}/approve" style="display:inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <button type="submit">Одобрить</button>
+</form>
+<form method="post" action="/requests/{{ req.id }}/reject" style="display:inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <button type="submit">Отклонить</button>
+</form>
+{% endif %}
+<p><a href="/requests">Мои заявки</a>{% if user.role == 'approver' %} | <a href="/approvals">Очередь согласования</a>{% endif %}</p>
+{% endblock %}

@@ -1,0 +1,68 @@
+---
+# Fix and prevent clock drift in the lab VMs.
+# Symptom: apt says "Release file ... is not valid yet", Zabbix reports
+# "Linux: System time is out of sync (diff with Zabbix server > 60s)".
+# Cause: a VM paused/suspended with the laptop does not catch up its clock,
+# and chrony by default slews instead of stepping a large offset.
+- name: Keep VM clocks in sync (chrony makestep)
+  hosts: all
+  become: true
+  tasks:
+    - name: Ensure chrony is installed
+      ansible.builtin.apt:
+        name: chrony
+        state: present
+
+    - name: Step the clock on boot when the offset is large
+      ansible.builtin.copy:
+        dest: /etc/chrony/conf.d/accessdesk-makestep.conf
+        mode: "0644"
+        content: |
+          # Step the clock immediately on start if it is off by more than 1s
+          # (first 3 measurements), then slew as usual.
+          makestep 1.0 3
+      notify: Restart chrony
+
+    - name: Make sure chrony is running and enabled
+      ansible.builtin.systemd:
+        name: chrony
+        enabled: true
+        state: started
+
+    - name: Apply pending chrony restart
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ask chrony to step the clock now
+      ansible.builtin.command: chronyc -a makestep
+      register: makestep_out
+      changed_when: "'501' not in (makestep_out.stdout ~ makestep_out.stderr)"
+      failed_when: false
+
+    - name: Show makestep result
+      ansible.builtin.debug:
+        var: makestep_out.stdout
+
+    - name: Read node epoch
+      ansible.builtin.command: date +%s
+      register: node_epoch
+      changed_when: false
+
+    - name: Compare node clock with controller clock and set it if still off by > 5s
+      ansible.builtin.command: "date -u -s @{{ lookup('pipe', 'date +%s') }}"
+      when: (node_epoch.stdout | int - lookup('pipe', 'date +%s') | int) | abs > 5
+      changed_when: true
+
+    - name: Show current UTC time on the node
+      ansible.builtin.command: date -u '+%Y-%m-%d %H:%M:%S UTC'
+      changed_when: false
+      register: utc_now
+
+    - name: Print UTC time
+      ansible.builtin.debug:
+        var: utc_now.stdout
+
+  handlers:
+    - name: Restart chrony
+      ansible.builtin.systemd:
+        name: chrony
+        state: restarted

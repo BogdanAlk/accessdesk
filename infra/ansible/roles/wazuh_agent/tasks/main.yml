@@ -1,0 +1,55 @@
+---
+# Wazuh agent 4.14 on every lab VM.
+# The manager runs in Docker on the WSL host and is published on
+# 192.168.122.1 (libvirt NAT gateway): :1514 events, :1515 agent enrollment.
+# WAZUH_MANAGER at package install time makes the package do auto-enrollment
+# (authd, port 1515) and writes the manager IP into ossec.conf.
+
+- name: Make sure gnupg is installed (gpg --dearmor for the apt key)
+  ansible.builtin.apt:
+    name: gnupg
+    state: present
+
+# The file at /key/GPG-KEY-WAZUH is ASCII-armored ("-----BEGIN PGP PUBLIC KEY BLOCK-----").
+# apt only trusts a binary keyring under /usr/share/keyrings/*.gpg, so the key
+# must be dearmored. Earlier we copied the armored file as-is and apt reported
+# NO_PUBKEY 96B3EE5F29111145.
+- name: Download Wazuh GPG key (ASCII armored)
+  ansible.builtin.get_url:
+    url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    dest: /tmp/wazuh-GPG-KEY-WAZUH.asc
+    mode: "0644"
+
+- name: Convert the key to a binary apt keyring (dearmor)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    gpg --dearmor --yes --output /usr/share/keyrings/wazuh.gpg /tmp/wazuh-GPG-KEY-WAZUH.asc
+    chmod 0644 /usr/share/keyrings/wazuh.gpg
+  args:
+    executable: /bin/bash
+  changed_when: true
+
+- name: Add Wazuh 4.x apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/wazuh.list
+    mode: "0644"
+    content: |
+      deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main
+
+- name: Install wazuh-agent and auto-enroll it with the manager
+  ansible.builtin.apt:
+    name: wazuh-agent
+    state: present
+    update_cache: true
+  environment:
+    WAZUH_MANAGER: "192.168.122.1"
+    WAZUH_AGENT_NAME: "{{ inventory_hostname }}"
+    WAZUH_REGISTRATION_SERVER: "192.168.122.1"
+  notify: Restart wazuh-agent
+
+- name: Enable and start wazuh-agent
+  ansible.builtin.systemd:
+    name: wazuh-agent
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -1,0 +1,10 @@
+Trivy scan accessdesk/app:f39b27f  (2026-12-27T12:44:31.420349837Z)
+HIGH=6 CRITICAL=0
+
+## Python
+  HIGH     CVE-2026-24486  python-multipart 0.0.20 -> 0.0.22  python-multipart: Python-Multipart: Arbitrary file write via path traversal vulnerability
+  HIGH     CVE-2026-42561  python-multipart 0.0.20 -> 0.0.27  python-multipart: python-multipart: Denial of Service via excessive multipart part headers
+  HIGH     CVE-2026-53539  python-multipart 0.0.20 -> 0.0.30  python-multipart: Python-Multipart: Denial of Service via crafted form-urlencoded bodies
+  HIGH     CVE-2025-62727  starlette 0.41.3 -> 0.49.1  starlette: Starlette DoS via Range header merging
+  HIGH     CVE-2026-48818  starlette 0.41.3 -> 1.1.0  starlette: Starlette: SSRF and NTLM credential theft via UNC paths in StaticFiles on Windo
+  HIGH     CVE-2026-54283  starlette 0.41.3 -> 1.3.1  starlette: Starlette: request.form() limits silently ignored for application/x-www-form-ur

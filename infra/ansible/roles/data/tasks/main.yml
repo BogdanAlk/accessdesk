@@ -1,0 +1,59 @@
+---
+- name: Install PostgreSQL and Redis
+  ansible.builtin.apt:
+    update_cache: true
+    name:
+      - postgresql
+      - redis-server
+      - python3-psycopg2
+    state: present
+
+- name: Allow PostgreSQL to listen on the lab network
+  ansible.builtin.lineinfile:
+    path: /etc/postgresql/16/main/postgresql.conf
+    regexp: '^#?\s*listen_addresses\s*='
+    line: "listen_addresses = '*'"
+  notify: Restart postgresql
+
+- name: Allow accessdesk user from the VM network
+  ansible.builtin.lineinfile:
+    path: /etc/postgresql/16/main/pg_hba.conf
+    line: "host accessdesk accessdesk 192.168.122.0/24 scram-sha-256"
+  notify: Restart postgresql
+
+- name: Create accessdesk database user
+  ansible.builtin.shell: |
+    set -eu
+    if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='accessdesk'" | grep -q 1; then
+      runuser -u postgres -- psql -c "CREATE ROLE accessdesk LOGIN PASSWORD 'accessdesk';"
+    fi
+  changed_when: false
+
+- name: Create accessdesk database
+  ansible.builtin.shell: |
+    set -eu
+    if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='accessdesk'" | grep -q 1; then
+      runuser -u postgres -- createdb -O accessdesk accessdesk
+    fi
+  changed_when: false
+
+- name: Bind Redis to all interfaces of the lab VM
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: '^bind '
+    line: "bind 0.0.0.0"
+  notify: Restart redis
+
+- name: Disable Redis protected mode (password is required below)
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: '^protected-mode '
+    line: "protected-mode no"
+  notify: Restart redis
+
+- name: Set Redis password
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: '^#?\s*requirepass\s+'
+    line: "requirepass accessdesk"
+  notify: Restart redis

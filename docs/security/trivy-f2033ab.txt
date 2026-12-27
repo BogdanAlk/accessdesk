@@ -1,0 +1,3 @@
+Trivy scan accessdesk/app:f2033ab  (2026-12-27T15:23:26.537802523Z)
+HIGH=0 CRITICAL=0
+

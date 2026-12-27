@@ -1,0 +1,26 @@
+# Terraform: скачанные провайдеры и локальное состояние
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfplan
+
+# Ключи и секреты
+*.pem
+*.key
+accessdesk_ed25519*
+id_ed25519*
+.env
+
+# Мусор
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+deploy/compose/nginx/certs/
+infra/terraform/tfplan*
+
+# backup-файлы скриптов (не коммитим)
+*.bak-accessdesk-*

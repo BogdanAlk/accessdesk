@@ -1,0 +1,24 @@
+services:
+  jenkins:
+    build: .
+    image: accessdesk/jenkins:2.580.3-terraform
+    container_name: jenkins
+    restart: unless-stopped
+    group_add:
+      - "${DOCKER_GID:-112}"
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - ../..:/workspace/accessdesk
+      # Jenkins вызывает Docker хоста через его сокет (docker-out-of-docker).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /usr/bin/docker:/usr/local/bin/docker:ro
+      - /usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins:ro
+      # kubeconfig для helm/kubectl в стадии Deploy to k3s.
+      # Файл лежит только на хосте (~/.kube/accessdesk.yaml) и в Git не попадает.
+      - ${HOME}/.kube/accessdesk.yaml:/run/secrets/kubeconfig:ro
+
+volumes:
+  jenkins_home:

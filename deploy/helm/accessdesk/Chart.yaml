@@ -1,0 +1,6 @@
+apiVersion: v2
+name: accessdesk
+description: AccessDesk — internal portal for IT access requests
+type: application
+version: 0.1.2
+appVersion: "0.1.0"

@@ -1,0 +1,67 @@
+# Zabbix 7.0 LTS — мониторинг стенда AccessDesk.
+# Запускается на хосте WSL (Docker Compose), вне кластера k3s:
+# система мониторинга должна переживать отказ кластера, который она наблюдает.
+#
+# UI:            http://localhost:8085   (логин Admin / пароль zabbix по умолчанию, сменить сразу)
+# Zabbix server: порт 10051 (agents → server, active checks)
+
+services:
+  zabbix-db:
+    image: postgres:16-alpine
+    container_name: zabbix-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZABBIX_DB_PASSWORD:-zabbix}
+    volumes:
+      - zabbix_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zabbix -d zabbix"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0.33
+    container_name: zabbix-server
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZABBIX_DB_PASSWORD:-zabbix}
+    ports:
+      - "10051:10051"
+    # Ingress слушается по HTTPS с SNI accessdesk.local: веб-сценарию нужно имя,
+    # а не IP (TLS-роутер Traefik выбирается по SNI).
+    extra_hosts:
+      - "accessdesk.local:${INGRESS_IP:-192.168.122.228}"
+    mem_limit: 512m
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0.33
+    container_name: zabbix-web
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${ZABBIX_DB_PASSWORD:-zabbix}
+      PHP_TZ: Europe/Samara
+    ports:
+      - "8085:8080"
+    mem_limit: 384m
+
+volumes:
+  zabbix_db_data:

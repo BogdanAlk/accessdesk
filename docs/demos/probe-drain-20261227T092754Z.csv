@@ -1,0 +1,5 @@
+timestamp_utc,http_code,time_total_s,url,host_header
+2026-12-27T09:27:54Z,200,0.013875,http://192.168.122.228/login,accessdesk.local
+2026-12-27T09:27:55Z,200,0.006786,http://192.168.122.228/login,accessdesk.local
+2026-12-27T09:27:55Z,200,0.011673,http://192.168.122.228/login,accessdesk.local
+2026-12-27T09:27:56Z,200,0.010755,http://192.168.122.228/login,accessdesk.local

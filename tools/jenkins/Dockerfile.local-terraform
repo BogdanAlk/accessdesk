@@ -1,0 +1,40 @@
+# Запасной вариант сборки, если releases.hashicorp.com отдаёт 404/недоступен.
+# Старый образ accessdesk/jenkins:2.580.3-terraform уже содержит terraform 1.17.3 —
+# берём бинарник из него (стадия saved-terraform), а не качаем заново.
+# Использование:
+#   cp tools/jenkins/Dockerfile.local-terraform tools/jenkins/Dockerfile
+#   DOCKER_GID=$(getent group docker | cut -d: -f3) docker compose up -d --build
+FROM accessdesk/jenkins:2.580.3-terraform AS saved-terraform
+
+FROM jenkins/jenkins:2.580.3-lts-jdk21
+
+USER root
+
+ARG KUBECTL_VERSION=1.37.4
+ARG HELM_VERSION=3.16.3
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# terraform — из уже собранного старого образа (в нём он есть)
+COPY --from=saved-terraform /usr/local/bin/terraform /usr/local/bin/terraform
+RUN chmod 0755 /usr/local/bin/terraform && terraform version
+
+# kubectl — для деплоя и smoke-проверок из пайплайна
+RUN curl -fsSL --retry 5 --retry-delay 3 \
+      "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/amd64/kubectl" \
+      -o /usr/local/bin/kubectl \
+    && chmod 0755 /usr/local/bin/kubectl \
+    && kubectl version --client
+
+# helm — для helm upgrade --install ... --atomic
+RUN curl -fsSL --retry 5 --retry-delay 3 \
+      "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" \
+      -o /tmp/helm.tar.gz \
+    && tar -xzf /tmp/helm.tar.gz -C /tmp \
+    && install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm \
+    && rm -rf /tmp/helm.tar.gz /tmp/linux-amd64 \
+    && helm version
+
+USER jenkins

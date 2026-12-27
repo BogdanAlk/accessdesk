@@ -1,0 +1,15 @@
+<!-- AccessDesk: свои правила Wazuh. Копируется в /var/ossec/etc/rules/accessdesk_local_rules.xml -->
+<group name="accessdesk,syscheck,">
+  <!-- Эскалация штатного FIM-алерта 550 (level 7) для самого критичного файла:
+       изменение /etc/hosts (подмена сопоставления имён, перенаправление трафика).
+       Уровень 10 нужен, чтобы сработала интеграция Telegram (level>=10). -->
+  <rule id="100300" level="10">
+    <if_sid>550</if_sid>
+    <field name="file" type="pcre2">^/etc/hosts$</field>
+    <description>AccessDesk: критичный файл /etc/hosts изменён (FIM realtime).</description>
+    <mitre>
+      <id>T1565.001</id>
+    </mitre>
+    <group>accessdesk_fim_critical,</group>
+  </rule>
+</group>

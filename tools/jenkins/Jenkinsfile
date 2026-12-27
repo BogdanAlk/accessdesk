@@ -1,0 +1,100 @@
+pipeline {
+    agent any
+
+    environment {
+        REPO = '/workspace/accessdesk'
+        // Провайдер Terraform берём из локального зеркала (сеть до registry.terraform.io нестабильна)
+        TF_CLI_CONFIG_FILE = '/workspace/accessdesk/infra/terraform/terraform.rc'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                sh 'cp -a /workspace/accessdesk/infra/terraform/. .'
+            }
+        }
+        stage('Terraform fmt') {
+            steps {
+                sh 'terraform fmt -check -diff'
+            }
+        }
+        stage('Terraform init') {
+            steps {
+                sh 'terraform init -backend=false -input=false'
+            }
+        }
+        stage('Terraform validate') {
+            steps {
+                sh 'terraform validate -no-color'
+            }
+        }
+        stage('App tests') {
+            steps {
+                sh '''
+                    set -eu
+                    cd "$REPO/deploy/compose"
+                    docker compose build app
+                    docker compose up -d db cache
+                    docker compose run --rm app python -m pytest -q -p no:cacheprovider
+                '''
+            }
+        }
+        stage('Build image') {
+            steps {
+                sh '''
+                    set -eu
+                    TAG=$(git -C "$REPO" rev-parse --short=7 HEAD)
+                    echo "image tag: $TAG"
+                    docker build -t "accessdesk/app:$TAG" "$REPO/app"
+                    docker image ls accessdesk/app
+                '''
+            }
+        }
+        stage('Push to Nexus') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'nexus-docker',
+                                                  usernameVariable: 'NEXUS_USER',
+                                                  passwordVariable: 'NEXUS_PASS')]) {
+                    sh '''
+                        set -eu
+                        TAG=$(git -C "$REPO" rev-parse --short=7 HEAD)
+                        echo "$NEXUS_PASS" | docker login localhost:8082 -u "$NEXUS_USER" --password-stdin
+                        docker tag "accessdesk/app:$TAG" "localhost:8082/accessdesk/app:$TAG"
+                        docker push "localhost:8082/accessdesk/app:$TAG"
+                    '''
+                }
+            }
+        }
+        stage('Deploy to k3s') {
+            steps {
+                sh '''
+                    set -eu
+                    TAG=$(git -C "$REPO" rev-parse --short=7 HEAD)
+                    export KUBECONFIG=/run/secrets/kubeconfig
+                    echo "deploying image tag: $TAG"
+                    kubectl cluster-info >/dev/null
+                    PREV=$(helm history accessdesk -n accessdesk --max 1 2>/dev/null | awk 'NR==2 {print $1}' || true)
+                    echo "previous revision: ${PREV:-none}"
+                    if ! helm upgrade --install accessdesk "$REPO/deploy/helm/accessdesk" \
+                        -n accessdesk \
+                        --set image.tag="$TAG" \
+                        --atomic --wait --timeout 7m; then
+                        echo "helm upgrade failed — --atomic already rolled back if possible"
+                        exit 1
+                    fi
+                    kubectl -n accessdesk rollout status deploy/accessdesk-accessdesk --timeout=180s
+                    echo "smoke check: /healthz, /readyz, /login"
+                    if ! bash "$REPO/scripts/smoke.sh"; then
+                        echo "SMOKE FAILED -> helm rollback to ${PREV:-previous}"
+                        if [ -n "${PREV:-}" ]; then
+                            helm rollback accessdesk "$PREV" -n accessdesk --wait --timeout 5m
+                        fi
+                        exit 1
+                    fi
+                    helm history accessdesk -n accessdesk --max 6
+                    kubectl -n accessdesk get pods -o wide
+                '''
+            }
+        }
+    }
+}

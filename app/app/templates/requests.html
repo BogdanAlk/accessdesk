@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Мои заявки</h1>
+{% if user.role == 'employee' %}<p><a href="/requests/new">Создать заявку</a></p>{% endif %}
+{% if rows %}
+<table border="1" cellpadding="6">
+<tr><th>ID</th><th>Ресурс</th><th>Статус</th><th>Создана (UTC)</th></tr>
+{% for req, resource_name in rows %}
+<tr>
+  <td><a href="/requests/{{ req.id }}">#{{ req.id }}</a></td>
+  <td>{{ resource_name }}</td>
+  <td>{{ status_labels[req.status] }}</td>
+  <td>{{ req.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p>Заявок пока нет.</p>{% endif %}
+{% endblock %}

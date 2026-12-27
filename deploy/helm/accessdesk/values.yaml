@@ -1,0 +1,75 @@
+replicaCount: 2
+
+image:
+  # Nexus Docker hosted registry on the WSL host (virbr0 gateway)
+  repository: 192.168.122.1:8082/accessdesk/app
+  tag: f0fac97
+  pullPolicy: IfNotPresent
+
+# Secret of type kubernetes.io/dockerconfigjson, created manually in the namespace
+imagePullSecrets:
+  - name: nexus-registry
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+ingress:
+  enabled: true
+  className: traefik
+  host: accessdesk.local
+  path: /
+  pathType: Prefix
+  # TLS на Ingress: самоподписанный сертификат для accessdesk.local,
+  # Secret создаётся скриптом scripts/tls-cert.sh (в Git не хранится).
+  tls:
+    enabled: true
+    secretName: accessdesk-tls
+  # HTTP → HTTPS (308) через Traefik Middleware. Если CRD traefik.io нет —
+  # поставить --set ingress.redirectHttps=false
+  redirectHttps: true
+
+env:
+  # Ingress завершает TLS → cookie только по HTTPS
+  COOKIE_SECURE: "1"
+
+# Secret with DATABASE_URL and REDIS_URL, created manually in the namespace
+existingSecret: accessdesk-db
+databaseUrlKey: DATABASE_URL
+redisUrlKey: REDIS_URL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi
+
+probes:
+  readinessPath: /readyz
+  livenessPath: /healthz
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+podAntiAffinity:
+  enabled: true
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+
+# Перед SIGTERM под спит preStopSeconds: за это время kube-proxy/Traefik
+# успевают убрать его endpoint, и входящие запросы не попадают на умирающий под.
+# Затем uvicorn получает SIGTERM и корректно завершает работу.
+# grace = preStopSeconds + запас на завершение соединений.
+preStopSeconds: 15
+terminationGracePeriodSeconds: 30

@@ -1,0 +1,16 @@
+services:
+  nexus:
+    image: sonatype/nexus3:3.99.2-alpine
+    container_name: nexus
+    restart: unless-stopped
+    environment:
+      # JVM limit: host has 16 GB, WSL limit 9 GB total
+      INSTALL4J_ADD_VM_PARAMS: "-Xms512m -Xmx768m -XX:MaxDirectMemorySize=512m"
+    ports:
+      - "8081:8081"   # Nexus web UI
+      - "8082:8082"   # Docker hosted repository (created in UI)
+    volumes:
+      - nexus_data:/nexus-data
+
+volumes:
+  nexus_data:

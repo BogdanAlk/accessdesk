@@ -1,0 +1,4 @@
+libvirt_cloudinit_disk.test_init
+libvirt_domain.test_vm
+libvirt_volume.test_root
+libvirt_volume.ubuntu_base

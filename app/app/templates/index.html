@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Здравствуйте, {{ user.display_name }}</h1>
+<p>Вы вошли как <strong>{{ user.username }}</strong>, роль: {{ user.role }}.</p>
+{% if user.role == 'employee' %}
+  <p><a href="/requests/new">Создать заявку</a> | <a href="/requests">Мои заявки</a></p>
+{% else %}
+  <p><a href="/approvals">Очередь согласования</a> | <a href="/audit">Журнал аудита</a></p>
+{% endif %}
+{% endblock %}

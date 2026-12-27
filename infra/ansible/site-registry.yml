@@ -1,0 +1,29 @@
+---
+# k3s (containerd) pulls images from Nexus over plain HTTP at 192.168.122.1:8082.
+# Lab only: production would use HTTPS with a trusted certificate.
+- name: Allow k3s nodes to pull from the lab Nexus registry
+  hosts: control:workers
+  become: true
+  tasks:
+    - name: Ensure k3s configuration directory exists
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+        mode: "0755"
+
+    - name: Write containerd registry mirror configuration
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/registries.yaml
+        mode: "0600"
+        content: |
+          mirrors:
+            "192.168.122.1:8082":
+              endpoint:
+                - "http://192.168.122.1:8082"
+      notify: Restart k3s component
+
+  handlers:
+    - name: Restart k3s component
+      ansible.builtin.systemd:
+        name: "{{ 'k3s' if inventory_hostname in groups['control'] else 'k3s-agent' }}"
+        state: restarted

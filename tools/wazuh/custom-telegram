@@ -1,0 +1,4 @@
+#!/bin/sh
+# Wrapper для wazuh-integratord: запускает custom-telegram.py встроенным python Wazuh.
+# Должен лежать в /var/ossec/integrations и иметь владельца root:wazuh, права 750.
+exec /var/ossec/framework/python/bin/python3 /var/ossec/integrations/custom-telegram.py "$@"
